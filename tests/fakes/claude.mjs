@@ -29,8 +29,9 @@ if (args[0] === "auth") {
   process.exit(0);
 }
 
-const flag = (name) => args[args.indexOf(name) + 1];
-const resumed = args.includes("--resume") ? flag("--resume") : null;
+// O SDK passa estas opções como `--opção=valor`.
+const flag = (name) => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
+const resumed = flag("--resume");
 const forked = args.includes("--fork-session");
 const session_id = resumed && !forked ? resumed : "11111111-1111-4111-8111-111111111111";
 const usage = { input_tokens: 10, cache_creation_input_tokens: 5, cache_read_input_tokens: 100, output_tokens: 7 };
@@ -106,7 +107,7 @@ async function respond(prompt) {
     const result = { type: "tool_result", tool_use_id: "toolu_1", is_error: !allowed, content: JSON.stringify(answer) };
     send({ type: "user", message: { role: "user", content: [result] }, uuid: uuid(), ...base });
   }
-  say(JSON.stringify({ prompt, resumed, forked, at: args.includes("--resume-session-at") }));
+  say(JSON.stringify({ prompt, resumed, forked, at: flag("--resume-session-at") !== null }));
   succeed();
 }
 
