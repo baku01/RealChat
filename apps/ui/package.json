@@ -1,0 +1,7 @@
+{
+  "name": "@lume/ui",
+  "type": "module",
+  "private": true,
+  "exports": { ".": "./index.ts", "./styles.css": "./styles.css" },
+  "dependencies": { "@lume/contracts": "*", "react": "^19.3.1", "react-dom": "^19.3.1" }
+}

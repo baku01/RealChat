@@ -1,0 +1,22 @@
+.account {
+  display: grid;
+  gap: 2rem;
+  width: min(100% - 3rem, 34rem);
+  margin: 0 auto;
+  padding: 1.5rem 0 3rem;
+}
+
+.account header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.account section {
+  display: grid;
+  gap: 1rem;
+}
+
+.account section h1 + p {
+  margin-top: -0.75rem;
+}

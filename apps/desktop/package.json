@@ -1,0 +1,13 @@
+{
+  "name": "@lume/desktop",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@lume/contracts": "*",
+    "@lume/ui": "*",
+    "@tauri-apps/api": "^2.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

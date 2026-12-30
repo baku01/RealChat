@@ -1,0 +1,8 @@
+node_modules
+dist
+target
+.env
+*.key
+*.enc
+.DS_Store
+gen/schemas

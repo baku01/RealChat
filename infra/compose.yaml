@@ -1,0 +1,81 @@
+name: lume
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      LUME_DOMAIN: ${LUME_DOMAIN:?defina no .env}
+      LUME_TLS: ${LUME_TLS:?defina no .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [front]
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    build: { context: .., dockerfile: infra/api.Dockerfile }
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DATABASE_URL: postgres://lume:${POSTGRES_PASSWORD:?defina no .env}@postgres:5432/lume
+      REDIS_URL: redis://redis:6379
+      # Só o Caddy alcança a API, pela rede privada do Docker.
+      LUME_TRUST_PROXY: uniquelocal
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch("http://127.0.0.1:8080/healthz").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks: [front, back]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  postgres:
+    image: postgres:18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lume
+      POSTGRES_DB: lume
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lume -d lume"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [back]
+
+  redis:
+    image: redis:8-trixie
+    restart: unless-stopped
+    # Guarda apenas contadores de tentativas de login; não precisa ir para o disco.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [back]
+
+networks:
+  front:
+  back:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:

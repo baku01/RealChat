@@ -1,0 +1,6 @@
+{
+  "name": "@lume/admin",
+  "type": "module",
+  "private": true,
+  "dependencies": { "@lume/contracts": "*", "@lume/ui": "*", "react": "^19.3.1", "react-dom": "^19.3.1" }
+}

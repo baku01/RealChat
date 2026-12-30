@@ -1,0 +1,63 @@
+{
+ "name": "lume",
+ "private": true,
+ "type": "module",
+ "engines": {
+  "node": ">=26 <27"
+ },
+ "workspaces": [
+  "apps/*",
+  "packages/*"
+ ],
+ "scripts": {
+  "check": "tsc --noEmit",
+  "build": "npm run check && npm run build:admin && npm run build:desktop",
+  "api": "node apps/api/main.ts",
+  "dev": "vite apps/desktop --port 1420 --strictPort",
+  "admin": "vite apps/admin --port 1421 --strictPort",
+  "desktop": "cd apps/desktop && tauri dev",
+  "test": "node --test tests/*.test.ts",
+  "build:admin": "vite build apps/admin",
+  "build:desktop": "vite build apps/desktop"
+ },
+ "dependencies": {
+  "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+  "@fastify/cors": "^11.4.3",
+  "@fastify/multipart": "^10.1.10",
+  "@fastify/static": "^11.0.0",
+  "@fastify/websocket": "^11.3.8",
+  "@tauri-apps/api": "^2.13.0",
+  "@tauri-apps/plugin-dialog": "^2.9.0",
+  "@tauri-apps/plugin-global-shortcut": "^2.4.1",
+  "@tauri-apps/plugin-notification": "^2.8.1",
+  "@tauri-apps/plugin-updater": "^2.14.1",
+  "cron-parser": "^5.12.1",
+  "fastify": "^5.12.10",
+  "fflate": "^0.8.4",
+  "file-type": "^22.4.0",
+  "katex": "^0.19.6",
+  "lucide-react": "^1.97.0",
+  "pg": "^8.23.1",
+  "react": "^19.3.1",
+  "react-dom": "^19.3.1",
+  "react-markdown": "^10.1.0",
+  "redis": "^6.4.0",
+  "rehype-katex": "^7.0.1",
+  "remark-gfm": "^4.0.1",
+  "remark-math": "^6.0.0",
+  "ws": "^8.23.4",
+  "zod": "^4.6.7"
+ },
+ "devDependencies": {
+  "@playwright/test": "^1.66.1",
+  "@tauri-apps/cli": "^2.13.1",
+  "@types/node": "^26.6.12",
+  "@types/pg": "^8.23.1",
+  "@types/react": "^19.3.4",
+  "@types/react-dom": "^19.3.0",
+  "@types/ws": "^8.18.2",
+  "prettier": "^3.10.3",
+  "typescript": "^7.1.2",
+  "vite": "^8.4.6"
+ }
+}

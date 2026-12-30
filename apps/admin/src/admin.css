@@ -1,0 +1,111 @@
+.panel > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.panel nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.panel nav a {
+  padding: 0.4rem 0.7rem;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.panel nav a:hover {
+  color: var(--text);
+}
+
+.panel nav a[aria-current] {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.panel .who {
+  margin-left: auto;
+}
+
+.panel > main {
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+section {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+section.narrow {
+  max-width: 28rem;
+  justify-items: stretch;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+}
+
+.table {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.detail {
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  color: var(--muted);
+}
+
+.tag.on {
+  color: var(--success);
+}
