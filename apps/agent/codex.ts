@@ -333,11 +333,36 @@ export function createCodex(options: { binary?: string } = {}): Provider {
     }
   }
 
+  async function forget(cwd: string): Promise<void> {
+    const client = await connect({});
+    try {
+      for (const archived of [false, true]) {
+        let cursor: string | null = null;
+        do {
+          // Sem estes filtros, o Codex lista só as sessões interativas do provider atual.
+          const page: { data: { id: string }[]; nextCursor: string | null } = await client.request("thread/list", {
+            cwd,
+            cursor,
+            archived,
+            limit: 100,
+            modelProviders: [],
+            sourceKinds: ["appServer", "exec", "cli", "subAgent", "unknown"],
+          });
+          for (const thread of page.data) await client.request("thread/delete", { threadId: thread.id });
+          cursor = page.nextCursor;
+        } while (cursor);
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   return {
     id: "codex",
     account,
     startLogin,
     logout,
+    forget,
     run: (turn, host) =>
       runOrRebuild(Session.nullable().catch(null).parse(turn.session), (session) => attempt(turn, host, session)),
   };

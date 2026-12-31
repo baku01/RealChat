@@ -6,10 +6,12 @@
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.4.3",
     "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
     "@lume/contracts": "*",
     "fastify": "^5.12.10",
     "pg": "^8.23.1",
     "redis": "^6.4.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   }
 }

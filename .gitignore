@@ -6,3 +6,4 @@ target
 *.enc
 .DS_Store
 gen/schemas
+screenshots

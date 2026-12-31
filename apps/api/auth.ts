@@ -27,12 +27,15 @@ export interface UserRow {
   role: User["role"];
   active: boolean;
   must_change_password: boolean;
+  features: User["features"];
+  cpus: number | null;
+  memory_mb: number | null;
   created_at: Date;
   last_login_at: Date | null;
 }
 
 export const USER_COLUMNS =
-  "u.id, u.email, u.name, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at";
+  "u.id, u.email, u.name, u.role, u.active, u.must_change_password, u.features, u.cpus, u.memory_mb, u.created_at, u.last_login_at";
 
 export const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -41,6 +44,9 @@ export const toUser = (row: UserRow): User => ({
   role: row.role,
   active: row.active,
   mustChangePassword: row.must_change_password,
+  features: row.features,
+  cpus: row.cpus,
+  memoryMb: row.memory_mb,
   createdAt: row.created_at.toISOString(),
   lastLoginAt: row.last_login_at?.toISOString() ?? null,
 });
@@ -61,7 +67,7 @@ declare module "fastify" {
 const KEY_IS_VALID =
   "k.revoked_at is null and (k.expires_at is null or k.expires_at > now()) and (k.user_id is null or k.user_id = u.id)";
 
-async function findSession(db: Db, token: string, kind: Auth["kind"]): Promise<Auth | null> {
+export async function findSession(db: Db, token: string, kind: Auth["kind"]): Promise<Auth | null> {
   // Tudo é conferido a cada requisição, então revogar ou desativar tem efeito imediato.
   const { rows } = await db.query<UserRow & { session_id: string }>(
     `select s.id as session_id, ${USER_COLUMNS}

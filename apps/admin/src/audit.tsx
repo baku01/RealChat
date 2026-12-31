@@ -14,6 +14,13 @@ const ACTIONS = [
   "key.created",
   "key.updated",
   "key.revoked",
+  "provider.connected",
+  "provider.disconnected",
+  "provider.updated",
+  "agent.tool",
+  "agent.permission",
+  "agent.finished",
+  "conversation.shared",
 ];
 
 export function AuditView() {

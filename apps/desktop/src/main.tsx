@@ -8,7 +8,6 @@ import {
   Logo,
   MustChangePassword,
   Notice,
-  PasswordForm,
   PreferencesFields,
   useSubmit,
   useText,
@@ -16,6 +15,7 @@ import {
 import "@lume/ui/styles.css";
 import "./desktop.css";
 import { clearSession, loadSession, normalizeServer, saveSession, type Session } from "./session.ts";
+import { Workspace } from "./workspace.tsx";
 
 const SERVER_STORAGE = "lume.server";
 
@@ -61,42 +61,26 @@ function Login({ notice, onLogin }: { notice: string | null; onLogin: (session: 
   );
 }
 
-function Account({ session, user, stored, onUser, onSignOut }: { session: Session; user: User; stored: boolean; onUser: (user: User) => void; onSignOut: () => Promise<void> }) {
-  const { t, error: errorText } = useText();
+function SignedIn({ session, user, stored, onUser, onSignOut, onSessionEnded }: { session: Session; user: User; stored: boolean; onUser: (user: User) => void; onSignOut: () => Promise<void>; onSessionEnded: () => void }) {
   const client = useMemo(() => createClient(session.server, session.token), [session]);
-  const signOut = useSubmit(async () => {
+  const signOut = async () => {
     await client.logout().catch((error: unknown) => {
       // Sessão já encerrada no servidor: basta esquecer a cópia local.
       if (errorCode(error) !== "unauthenticated") throw error;
     });
     await onSignOut();
-  });
+  };
   if (user.mustChangePassword) return <MustChangePassword client={client} onChanged={onUser} />;
   return (
-    <main className="account">
-      <header>
-        <Logo />
-        <button onClick={() => signOut.submit()} disabled={signOut.busy}>
-          {t("signOut")}
-        </button>
-      </header>
-      {!stored && <Notice>{t("keychainFailed")}</Notice>}
-      {signOut.error && <Notice>{errorText(signOut.error)}</Notice>}
-      <section>
-        <h1>{user.name}</h1>
-        <p className="muted">
-          {t("signedInAs")} {user.email} · {new URL(session.server).host}
-        </p>
-      </section>
-      <section>
-        <h2>{t("preferences")}</h2>
-        <PreferencesFields />
-      </section>
-      <section>
-        <h2>{t("changePassword")}</h2>
-        <PasswordForm client={client} onChanged={onUser} />
-      </section>
-    </main>
+    <Workspace
+      session={session}
+      client={client}
+      user={user}
+      stored={stored}
+      onUser={onUser}
+      onSignOut={signOut}
+      onSessionEnded={onSessionEnded}
+    />
   );
 }
 
@@ -153,7 +137,7 @@ function App() {
       );
     case "ready":
       return (
-        <Account
+        <SignedIn
           session={state.session}
           user={state.user}
           stored={state.stored}
@@ -161,6 +145,10 @@ function App() {
           onSignOut={async () => {
             await clearSession().catch(() => undefined);
             setState({ step: "login" });
+          }}
+          onSessionEnded={() => {
+            void clearSession().catch(() => undefined);
+            setState({ step: "login", notice: "sessionEnded" });
           }}
         />
       );

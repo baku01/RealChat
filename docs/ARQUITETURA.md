@@ -71,7 +71,11 @@ reforça isso.
 ### Isolamento por usuário
 
 `--network none`, `--cap-drop ALL`, `no-new-privileges`, raiz somente leitura, usuário sem privilégios, limites de
-CPU, memória e processos, e cota de disco por projeto XFS. `LUME_RUNTIME=runsc` ativa o gVisor.
+CPU, memória e processos, e cota de disco no volume. `LUME_RUNTIME=runsc` ativa o gVisor.
+
+- CPU e memória têm um padrão da instalação e podem mudar por usuário no painel, com efeito no próximo uso. A cota de
+  disco é da instalação e fica fixada quando o volume do usuário é criado.
+- O container liga no primeiro uso, desliga após `LUME_IDLE_MINUTES` sem atividade e mantém os arquivos no volume.
 
 - O caminho do socket identifica o usuário, então um container não consegue se passar por outro.
 - A `api` nunca abre arquivos do workspace: um link simbólico criado pelo agente poderia apontar para fora dele. Toda
@@ -95,10 +99,14 @@ As mensagens formam uma árvore (`parent_id`). Cada resposta guarda a referênci
 
 Se a sessão em disco não existir mais, o runner recompõe o contexto com as mensagens salvas no PostgreSQL.
 
+Editar ou gerar de novo volta a conversa, não os arquivos: o que o agente já alterou na pasta continua lá. Um ramo em
+conversa nova usa a mesma pasta. Quem continua a conversa de um colega recebe só o texto, em uma pasta vazia do próprio
+container.
+
 ### Modelo padrão
 
-O admin define, por provider, a lista de modelos permitidos e o padrão. A `api` fixa o modelo na conversa e recusa
-outro. No Claude Code, a política gerenciada `availableModels` repete a regra dentro do container.
+O admin define, por provider, a lista de modelos permitidos e o padrão. A `api` confere o modelo a cada mensagem e
+recusa um que não esteja na lista.
 
 ### Limites de uso
 
@@ -124,10 +132,10 @@ bloqueio de novas execuções em 100%. Os números vêm do `usage` informado por
 | `providers` | `id`, `enabled`, `models[]`, `default_model` | 2 |
 | `provider_accounts` | `user_id`, `provider`, `connected`, `label`, `checked_at` (nunca a credencial) | 2 |
 | `conversations` | `user_id`, `provider`, `model`, `title`, `pinned`, `archived`, `active_leaf_id`, `workspace_id` | 2 |
-| `messages` | `parent_id`, `role`, `blocks`, `run_id`, `provider_ref`, `search` | 2 |
-| `runs` | `status`, `provider`, `model`, `user_id`, `error`, tokens | 2 |
+| `messages` | `parent_id`, `role`, `blocks`, `text`, `status`, `error`, `provider_ref`, `provider_ref_used` | 2 |
+| `runs` | `user_id`, `conversation_id`, `provider`, `model`, tokens, início e fim (mesmo id da resposta) | 2 |
 | `conversation_shares` | `conversation_id`, `user_id` | 2 |
-| `users` (novas colunas) | `features[]`, limites do container | 2 |
+| `users` (novas colunas) | `features[]` (`claude`, `codex`, `share`), `cpus?`, `memory_mb?` | 2 |
 | `uploads` | `user_id`, `name`, `mime`, `size`, `sha256`, `status` | 4 |
 | `settings` | limite e tipos de upload, domínios permitidos, fuso | 4 |
 | `usage_monthly`, `usage_limits`, `usage_alerts` | tokens por mês, usuário e provider; avisos únicos de 80% e 100% | 5 |
@@ -162,7 +170,8 @@ implementada.
 | Uso por gente de fora | O desenho e os termos dos planos são para uso próprio | Só uso interno |
 | Login no Codex | O código de dispositivo precisa estar ativo nas configurações de segurança do ChatGPT | O app mostra essa instrução quando a OpenAI recusa |
 | Funções diferentes por provider | Cada CLI tem recursos próprios (por exemplo, busca na web e subagentes) | O app mostra só o que o provider da conversa oferece |
-| Limite de disco | O Docker não limita volumes montados | Cota de projeto XFS em `/var/lib/lume` |
+| Limite de disco | O Docker só limita volumes em XFS com `pquota` | O README mostra como preparar; sem isso, `LUME_DISK_GB=off` roda sem o limite |
+| Desfazer arquivos ao editar uma mensagem | Os providers não oferecem isso de forma comum | A conversa volta, os arquivos não |
 | Internet no sandbox | `--network none` impede acesso livre | Saída pelo `egress`, com domínios definidos pelo admin |
 | Marca | Os termos não permitem usar o nome ou o logotipo do Claude Code e do T3 Code na identidade do produto | Nome e identidade próprios (Lume) |
 | Avisos ao instalar | macOS e Windows alertam sobre apps não assinados | Requer certificados Apple Developer e Authenticode |

@@ -1,5 +1,15 @@
 name: lume
 
+# A mesma imagem atende a api, o broker e o egress; muda só o comando.
+x-server: &server
+  image: lume-server
+  build: { context: .., dockerfile: infra/server.Dockerfile }
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   caddy:
     image: caddy:2.11-alpine
@@ -17,17 +27,16 @@ services:
       api: { condition: service_healthy }
 
   api:
-    build: { context: .., dockerfile: infra/api.Dockerfile }
-    restart: unless-stopped
-    init: true
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    <<: *server
     environment:
       DATABASE_URL: postgres://lume:${POSTGRES_PASSWORD:?defina no .env}@postgres:5432/lume
       REDIS_URL: redis://redis:6379
       # Só o Caddy alcança a API, pela rede privada do Docker.
       LUME_TRUST_PROXY: uniquelocal
+      LUME_IDLE_MINUTES: ${LUME_IDLE_MINUTES:-30}
+    volumes:
+      - broker:/run/lume-broker
+      - sockets:/run/lume-sockets
     healthcheck:
       test:
         - CMD
@@ -42,6 +51,42 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      broker: { condition: service_healthy }
+
+  # Único serviço que fala com o Docker. Não tem rede: só atende a api, por um socket exclusivo.
+  broker:
+    <<: *server
+    command: ["node", "apps/broker/main.ts"]
+    user: "0:0"
+    network_mode: none
+    environment:
+      LUME_CPUS: ${LUME_CPUS:-2}
+      LUME_MEMORY_MB: ${LUME_MEMORY_MB:-4096}
+      LUME_DISK_GB: ${LUME_DISK_GB:-20}
+      LUME_RUNTIME: ${LUME_RUNTIME:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - broker:/run/lume-broker
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/lume-broker/broker.sock"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  # Única saída de rede dos containers dos funcionários.
+  egress:
+    <<: *server
+    command: ["node", "apps/egress/main.ts"]
+    environment:
+      LUME_EGRESS_ALLOW: ${LUME_EGRESS_ALLOW:-}
+    volumes: ["sockets:/run/lume-sockets"]
+    networks: [egress]
+
+  # Só para construir a imagem dos containers dos funcionários; quem os inicia é o broker.
+  agent:
+    image: lume-agent
+    build: { context: .., dockerfile: infra/agent.Dockerfile }
+    profiles: [build]
 
   postgres:
     image: postgres:18-trixie
@@ -74,8 +119,12 @@ networks:
   front:
   back:
     internal: true
+  egress:
 
 volumes:
   caddy-data:
   caddy-config:
   postgres-data:
+  broker:
+  # Nome fixo porque o broker monta uma subpasta dele em cada container.
+  sockets: { name: lume-sockets }

@@ -1,19 +1,34 @@
 /** Interface comum a todos os providers. Cada adaptador fala com o CLI original, sem modificá-lo. */
+import {
+  MAX_TOOL_OUTPUT,
+  type Account,
+  type AgentErrorCode,
+  type Decision,
+  type HistoryMessage,
+  type LoginMethod,
+  type PermissionRequest,
+  type ProviderId,
+  type TurnEvent,
+  type TurnResult,
+} from "@lume/contracts";
 
-export type ProviderId = "claude" | "codex";
-
-export type ErrorCode =
-  | "not_installed"
-  | "not_connected"
-  | "login_failed"
-  | "device_code_disabled"
-  | "invalid_code"
-  | "usage_limit"
-  | "failed";
+export type {
+  Account,
+  AgentErrorCode as ErrorCode,
+  Decision,
+  HistoryMessage,
+  LoginMethod,
+  PermissionRequest,
+  ProviderId,
+  TokenUsage,
+  ToolKind,
+  TurnEvent,
+  TurnResult,
+} from "@lume/contracts";
 
 export class ProviderError extends Error {
-  readonly code: ErrorCode;
-  constructor(code: ErrorCode, message: string = code) {
+  readonly code: AgentErrorCode;
+  constructor(code: AgentErrorCode, message: string = code) {
     super(message);
     this.code = code;
   }
@@ -21,13 +36,6 @@ export class ProviderError extends Error {
 
 /** A sessão guardada no provider não existe mais; a conversa é refeita com o histórico do Lume. */
 export class SessionLostError extends Error {}
-
-export interface Account {
-  connected: boolean;
-  label: string | null;
-}
-
-export type LoginMethod = "default" | "sso";
 
 export interface LoginFlow {
   /** Página oficial de login, aberta no navegador do funcionário. */
@@ -38,46 +46,6 @@ export interface LoginFlow {
   submitCode: ((code: string) => void) | null;
   /** Termina quando o próprio CLI confirma a conta. */
   done: Promise<void>;
-}
-
-export type ToolKind = "command" | "edit" | "read" | "search" | "web" | "agent" | "other";
-
-export type TurnEvent =
-  | { type: "text"; id: string; delta: string }
-  | { type: "reasoning"; id: string; delta: string }
-  | {
-      type: "tool_started";
-      id: string;
-      /** Ferramenta de subagente que originou esta, se houver. */
-      parentId: string | null;
-      kind: ToolKind;
-      name: string;
-      input: unknown;
-    }
-  | { type: "tool_finished"; id: string; ok: boolean; output: string };
-
-export interface PermissionRequest {
-  kind: ToolKind;
-  name: string;
-  input: unknown;
-  reason: string | null;
-  /** Falso quando o provider só aceita aprovar esta única ação. */
-  canAllowTurn: boolean;
-}
-
-/** `allow_turn` libera ações iguais só até o fim da resposta atual. */
-export type Decision = "allow" | "allow_turn" | "deny";
-
-export interface TokenUsage {
-  /** Tokens de entrada fora do cache. */
-  input: number;
-  cached: number;
-  output: number;
-}
-
-export interface HistoryMessage {
-  role: "user" | "assistant";
-  text: string;
 }
 
 export interface Turn {
@@ -99,26 +67,19 @@ export interface TurnHost {
   ask(request: PermissionRequest): Promise<Decision>;
 }
 
-export interface TurnResult {
-  status: "completed" | "stopped" | "failed";
-  /** Serializável em JSON; `null` quando não há de onde continuar. */
-  session: unknown;
-  usage: TokenUsage;
-  error: { code: ErrorCode; message: string } | null;
-}
-
 export interface Provider {
   id: ProviderId;
   account(): Promise<Account>;
   startLogin(options: { method: LoginMethod; signal: AbortSignal }): Promise<LoginFlow>;
   logout(): Promise<void>;
   run(turn: Turn, host: TurnHost): Promise<TurnResult>;
+  /** Apaga as sessões que o CLI guardou para esta pasta de trabalho. */
+  forget(cwd: string): Promise<void>;
 }
 
 export const LOGIN_TIMEOUT_MS = 15 * 60_000;
 /** Tempo para o CLI encerrar sozinho depois de um pedido de parada. */
 export const STOP_GRACE_MS = 5_000;
-const MAX_TOOL_OUTPUT = 20_000;
 
 export const clip = (text: string): string =>
   text.length <= MAX_TOOL_OUTPUT ? text : `${text.slice(0, MAX_TOOL_OUTPUT)}\n[…]`;

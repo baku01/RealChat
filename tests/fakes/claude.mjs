@@ -1,5 +1,5 @@
 // Imita o protocolo do Claude Code: `auth` e a troca de JSON em linhas usada pelo Agent SDK.
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 // Uma chave da empresa jamais pode chegar ao CLI.
@@ -72,7 +72,19 @@ function say(text) {
   send({ type: "assistant", message: { id, role: "assistant", content: [{ type: "text", text }] }, uuid: uuid(), ...base });
 }
 
+/** O CLI guarda cada sessão em ~/.claude/projects, numa pasta com o nome do diretório de trabalho. */
+function saveSession(prompt) {
+  const folder = `${process.env.HOME}/.claude/projects/${process.cwd().replace(/[^a-zA-Z0-9]/g, "-")}`;
+  mkdirSync(folder, { recursive: true });
+  const line = {
+    type: "user", uuid: uuid(), parentUuid: null, sessionId: session_id, cwd: process.cwd(), isSidechain: false,
+    timestamp: new Date().toISOString(), version: "0", message: { role: "user", content: prompt },
+  };
+  writeFileSync(`${folder}/${session_id}.jsonl`, `${JSON.stringify(line)}\n`);
+}
+
 async function respond(prompt) {
+  saveSession(prompt);
   send({ type: "system", subtype: "init", session_id, uuid: uuid(), tools: [], model: "modelo-teste" });
   if (resumed === "99999999-9999-4999-8999-999999999999") {
     const errors = [`No conversation found with session ID: ${resumed}`];
@@ -107,7 +119,15 @@ async function respond(prompt) {
     const result = { type: "tool_result", tool_use_id: "toolu_1", is_error: !allowed, content: JSON.stringify(answer) };
     send({ type: "user", message: { role: "user", content: [result] }, uuid: uuid(), ...base });
   }
-  say(JSON.stringify({ prompt, resumed, forked, at: flag("--resume-session-at") !== null }));
+  if (prompt.includes("exemplo formatado")) {
+    say(
+      "## Resumo\n\nTexto com **negrito**, `código` e a fórmula $E = mc^2$.\n\n" +
+        "| Item | Valor |\n| - | - |\n| Um | 1 |\n\n```ts\nconst soma = (a: number, b: number) => a + b;\n```\n\n" +
+        "![rastreador](https://exemplo.com/pixel.png) e [um link](https://exemplo.com/pagina)",
+    );
+    return succeed();
+  }
+  say(JSON.stringify({ prompt, resumed, forked, model: flag("--model"), at: flag("--resume-session-at") !== null }));
   succeed();
 }
 

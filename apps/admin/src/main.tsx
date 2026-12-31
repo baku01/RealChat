@@ -18,6 +18,7 @@ import "./admin.css";
 import { AuditView } from "./audit.tsx";
 import { client } from "./client.ts";
 import { KeysView } from "./keys.tsx";
+import { ProvidersView } from "./providers.tsx";
 import { UsersView } from "./users.tsx";
 
 function Login({ onLogin }: { onLogin: (user: User) => void }) {
@@ -54,7 +55,7 @@ function AccountView({ onChanged }: { onChanged: (user: User) => void }) {
   );
 }
 
-const VIEWS = ["users", "keys", "audit", "account"] as const satisfies readonly MessageKey[];
+const VIEWS = ["users", "keys", "providers", "audit", "account"] as const satisfies readonly MessageKey[];
 type View = (typeof VIEWS)[number];
 
 const viewFromHash = (): View => VIEWS.find((view) => location.hash === `#${view}`) ?? "users";
@@ -91,6 +92,7 @@ function Panel({ user, onUser }: { user: User; onUser: (user: User | null) => vo
         {signOut.error && <Notice>{errorText(signOut.error)}</Notice>}
         {view === "users" && <UsersView self={user} />}
         {view === "keys" && <KeysView />}
+        {view === "providers" && <ProvidersView />}
         {view === "audit" && <AuditView />}
         {view === "account" && <AccountView onChanged={onUser} />}
       </main>

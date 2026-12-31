@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
 import { stripVTControlCharacters } from "node:util";
 import {
+  deleteSession,
+  listSessions,
   query,
   type PermissionResult,
   type SDKAssistantMessage,
@@ -356,6 +358,9 @@ export function createClaude(options: { binary?: string } = {}): Provider {
     account,
     startLogin,
     logout,
+    async forget(cwd) {
+      for (const { sessionId } of await listSessions({ dir: cwd, includeWorktrees: false })) await deleteSession(sessionId, { dir: cwd });
+    },
     run: (turn, host) =>
       runOrRebuild(Session.nullable().catch(null).parse(turn.session), (session) => attempt(turn, host, session)),
   };

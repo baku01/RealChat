@@ -1,5 +1,9 @@
 // Tipos e validações compartilhados entre a API, o painel e o aplicativo.
 import { z } from "zod";
+import type { ProviderId } from "./agent.ts";
+
+export * from "./agent.ts";
+export * from "./conversations.ts";
 
 export const PASSWORD_MIN = 12;
 
@@ -7,6 +11,14 @@ export const Email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 export const NewPassword = z.string().min(PASSWORD_MIN).max(256);
 export const Role = z.enum(["admin", "user"]);
 export type Role = z.infer<typeof Role>;
+
+/** Funções que o administrador libera para cada usuário. */
+export const Feature = z.enum(["claude", "codex", "share"] satisfies (ProviderId | "share")[]);
+export type Feature = z.infer<typeof Feature>;
+
+/** Limites do container; `null` usa o padrão do servidor. */
+const Cpus = z.number().min(0.25).max(64).nullable();
+const MemoryMb = z.number().int().min(512).max(262_144).nullable();
 
 export const LoginBody = z.object({
   email: Email,
@@ -39,6 +51,9 @@ export const UpdateUserBody = z
     role: Role,
     active: z.boolean(),
     password: NewPassword,
+    features: z.array(Feature).transform((list) => [...new Set(list)]),
+    cpus: Cpus,
+    memoryMb: MemoryMb,
   })
   .partial()
   .refine((body) => Object.values(body).some((value) => value !== undefined), "empty");
@@ -73,6 +88,9 @@ export interface User {
   role: Role;
   active: boolean;
   mustChangePassword: boolean;
+  features: Feature[];
+  cpus: number | null;
+  memoryMb: number | null;
   createdAt: string;
   lastLoginAt: string | null;
 }
@@ -132,6 +150,17 @@ export type ErrorCode =
   | "own_account"
   | "key_revoked"
   | "not_found"
+  | "feature_disabled"
+  | "provider_disabled"
+  | "provider_not_connected"
+  | "model_not_allowed"
+  | "login_failed"
+  | "login_not_started"
+  | "invalid_code"
+  | "device_code_disabled"
+  | "run_active"
+  | "too_many_runs"
+  | "agent_unavailable"
   | "internal";
 
 export interface ErrorBody {

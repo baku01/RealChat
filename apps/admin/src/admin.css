@@ -109,3 +109,23 @@ tbody tr:last-child td {
 .tag.on {
   color: var(--success);
 }
+
+section.narrow form + form {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+fieldset {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.3rem;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.875rem;
+}

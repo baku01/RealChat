@@ -7,6 +7,7 @@ import type { FastifyInstance, InjectOptions } from "fastify";
 import pg from "pg";
 import type { AccessKey, AuditPage, CreateKeyResult, LoginResult, User } from "@lume/contracts";
 import { buildApp } from "../apps/api/app.ts";
+import type { Broker } from "../apps/api/broker.ts";
 import { loadConfig, type Config } from "../apps/api/config.ts";
 import { connect, migrate, type Db } from "../apps/api/db.ts";
 import { createRedis, type Redis } from "../apps/api/rate-limit.ts";
@@ -17,6 +18,14 @@ const NEXT_PASSWORD = "senha-definitiva-1";
 const CLI = fileURLToPath(new URL("../apps/api/cli.ts", import.meta.url));
 
 // A auditoria não aceita exclusão, então cada execução usa um banco novo em vez de limpar tabelas.
+const removed: string[] = [];
+/** Estes testes não usam containers; só conferem que os arquivos saem junto com o usuário. */
+const broker: Broker = {
+  ensure: async () => ({ started: false }),
+  stop: async () => {},
+  remove: async (userId) => void removed.push(userId),
+  stopAll: async () => {},
+};
 const databaseName = `lume_test_${randomUUID().replaceAll("-", "")}`;
 const maintenance = new pg.Client({ connectionString: process.env.DATABASE_URL });
 let config: Config;
@@ -92,7 +101,7 @@ before(async () => {
   assert.ok(!created.output.includes(ADMIN.password));
   assert.equal((await runCli(args, ADMIN.password)).code, 1, "e-mail repetido deveria falhar");
 
-  app = await buildApp(config, db, redis);
+  app = await buildApp(config, db, redis, broker);
   const response = await app.inject({ method: "POST", url: "/api/auth/admin-login", payload: ADMIN });
   assert.equal(response.statusCode, 200, response.body);
   const cookie = response.cookies.find((item) => item.name === "lume_admin");

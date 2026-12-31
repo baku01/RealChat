@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PASSWORD_MIN, type Role, type User } from "@lume/contracts";
+import { Feature, PASSWORD_MIN, PROVIDER_NAMES, type Role, type User } from "@lume/contracts";
 import { ConfirmDialog, Dialog, Field, Notice, Select, useSubmit, useText } from "@lume/ui";
 import { client, useLoad } from "./client.ts";
 
@@ -9,9 +9,14 @@ function UserDialog({ user, self, onClose, onSaved }: { user: User | null; self:
   const [email, setEmail] = useState(user?.email ?? "");
   const [role, setRole] = useState<Role>(user?.role ?? "user");
   const [password, setPassword] = useState("");
+  const [features, setFeatures] = useState<Feature[]>(user?.features ?? []);
+  const [cpus, setCpus] = useState(user?.cpus?.toString() ?? "");
+  const [memoryMb, setMemoryMb] = useState(user?.memoryMb?.toString() ?? "");
   const { busy, error, submit } = useSubmit(async () => {
-    if (user) await client.updateUser(user.id, { name, email, role, ...(password ? { password } : {}) });
-    else await client.createUser({ name, email, role, password });
+    if (user) {
+      const limits = { cpus: cpus ? Number(cpus) : null, memoryMb: memoryMb ? Number(memoryMb) : null };
+      await client.updateUser(user.id, { name, email, role, features, ...limits, ...(password ? { password } : {}) });
+    } else await client.createUser({ name, email, role, password });
     await onSaved();
     onClose();
   });
@@ -42,6 +47,29 @@ function UserDialog({ user, self, onClose, onSaved }: { user: User | null; self:
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
+          </>
+        )}
+        {user && (
+          <>
+            <fieldset>
+              <legend>{t("features")}</legend>
+              {Feature.options.map((feature) => (
+                <label key={feature} className="check">
+                  <input
+                    type="checkbox"
+                    checked={features.includes(feature)}
+                    onChange={({ target }) =>
+                      setFeatures(target.checked ? [...features, feature] : features.filter((item) => item !== feature))
+                    }
+                  />
+                  {feature === "share" ? t("featureShare") : PROVIDER_NAMES[feature]}
+                </label>
+              ))}
+            </fieldset>
+            <div className="row">
+              <Field label={t("cpus")} hint={t("serverDefault")} type="number" min={0.25} max={64} step={0.25} value={cpus} onChange={(event) => setCpus(event.target.value)} />
+              <Field label={t("memoryMb")} hint={t("serverDefault")} type="number" min={512} max={262144} step={1} value={memoryMb} onChange={(event) => setMemoryMb(event.target.value)} />
+            </div>
           </>
         )}
         {error && <Notice>{errorText(error)}</Notice>}

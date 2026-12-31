@@ -1,5 +1,5 @@
 // Imita o `codex app-server`: JSON-RPC em linhas, sem o campo `jsonrpc`.
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 if (process.env.OPENAI_API_KEY || process.argv[2] !== "app-server") process.exit(9);
@@ -77,6 +77,11 @@ function handle(method, params) {
       if (params.threadId) tokens(id, "turno-antigo", 400, 400);
       return { thread: { id } };
     }
+    case "thread/list":
+      return { data: params.archived || !params.cwd ? [] : [{ id: `thread-de-${params.cwd}` }], nextCursor: null };
+    case "thread/delete":
+      appendFileSync(`${process.env.HOME}/codex-deleted`, `${params.threadId}\n`);
+      return {};
     case "turn/start":
       setImmediate(() => void runTurn(params));
       return { turn: { id: "turno-novo" } };

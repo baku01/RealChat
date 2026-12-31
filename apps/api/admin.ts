@@ -17,6 +17,8 @@ import { requireAdmin, toUser, USER_COLUMNS, type UserRow } from "./auth.ts";
 import { hashPassword, hashToken, newAccessKey } from "./crypto.ts";
 import { transaction, type Db } from "./db.ts";
 import { AppError, isUniqueViolation } from "./errors.ts";
+import type { Runners } from "./runners.ts";
+import type { Runs } from "./runs.ts";
 
 const ADMIN_LOCK = 7_103_552;
 const AUDIT_PAGE = 50;
@@ -60,7 +62,12 @@ const toKey = (row: KeyRow): AccessKey => ({
   createdAt: row.created_at.toISOString(),
 });
 
-export function adminRoutes(app: FastifyInstance, db: Db): void {
+export interface AdminDeps {
+  runs: Runs;
+  runners: Runners;
+}
+
+export function adminRoutes(app: FastifyInstance, db: Db, { runs, runners }: AdminDeps): void {
   app.get("/api/admin/users", async (request): Promise<User[]> => {
     requireAdmin(request);
     const { rows } = await db.query<UserRow>(`select ${USER_COLUMNS} from users u order by u.name, u.email`);
@@ -99,15 +106,29 @@ export function adminRoutes(app: FastifyInstance, db: Db): void {
       throw new AppError("own_account");
     }
     const passwordHash = password ? await hashPassword(password) : null;
-    return transaction(db, async (client) => {
+    const updated = await transaction(db, async (client) => {
       let user: User | undefined;
       await keepOneAdmin(client, async () => {
         const { rows } = await client.query<UserRow>(
           `update users u set email = coalesce($2, u.email), name = coalesce($3, u.name), role = coalesce($4, u.role),
              active = coalesce($5, u.active), password_hash = coalesce($6, u.password_hash),
-             must_change_password = u.must_change_password or $6::text is not null
+             must_change_password = u.must_change_password or $6::text is not null,
+             features = coalesce($7, u.features),
+             cpus = case when $8 then $9 else u.cpus end, memory_mb = case when $10 then $11 else u.memory_mb end
            where u.id = $1 returning ${USER_COLUMNS}`,
-          [id, fields.email ?? null, fields.name ?? null, fields.role ?? null, fields.active ?? null, passwordHash],
+          [
+            id,
+            fields.email ?? null,
+            fields.name ?? null,
+            fields.role ?? null,
+            fields.active ?? null,
+            passwordHash,
+            fields.features ?? null,
+            fields.cpus !== undefined,
+            fields.cpus ?? null,
+            fields.memoryMb !== undefined,
+            fields.memoryMb ?? null,
+          ],
         );
         if (!rows[0]) throw new AppError("not_found");
         user = toUser(rows[0]);
@@ -124,12 +145,25 @@ export function adminRoutes(app: FastifyInstance, db: Db): void {
       });
       return user!;
     }).catch(emailConflict);
+    if (fields.active === false) {
+      // O acesso já acabou; se o broker estiver fora do ar, o container fica ocioso até ele voltar.
+      void runs
+        .stopUser(id)
+        .then(() => runners.stop(id))
+        .catch((error: unknown) => request.log.error({ err: error, userId: id }, "container não parado"));
+    }
+    return updated;
   });
 
   app.delete("/api/admin/users/:id", async (request, reply) => {
     const { user: actor } = requireAdmin(request);
     const { id } = IdParams.parse(request.params);
     if (id === actor.id) throw new AppError("own_account");
+    const found = await db.query("update users set active = false where id = $1 returning 1", [id]);
+    if (!found.rowCount) throw new AppError("not_found");
+    // Os arquivos saem primeiro: se o broker falhar, a conta fica desativada e a exclusão pode ser repetida.
+    await runs.stopUser(id);
+    await runners.remove(id);
     await transaction(db, async (client) => {
       await keepOneAdmin(client, async () => {
         const { rows } = await client.query<{ email: string }>("delete from users where id = $1 returning email", [id]);

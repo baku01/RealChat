@@ -14,6 +14,17 @@ const STATUS: Record<ErrorCode, number> = {
   own_account: 409,
   key_revoked: 409,
   not_found: 404,
+  feature_disabled: 403,
+  provider_disabled: 403,
+  provider_not_connected: 409,
+  model_not_allowed: 400,
+  login_failed: 502,
+  login_not_started: 409,
+  invalid_code: 400,
+  device_code_disabled: 409,
+  run_active: 409,
+  too_many_runs: 429,
+  agent_unavailable: 503,
   internal: 500,
 };
 

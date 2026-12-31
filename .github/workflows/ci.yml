@@ -43,6 +43,11 @@ jobs:
       - run: npm test
         env:
           LUME_REAL_CLIS: "1"
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: telas, path: screenshots, if-no-files-found: ignore }
 
   compose:
     name: Servidor com Docker Compose
@@ -52,23 +57,51 @@ jobs:
       run: { working-directory: infra }
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      # Como no README: a cota de disco por funcionário precisa dos dados do Docker em XFS com pquota.
+      - name: Dados do Docker em XFS
+        run: |
+          sudo apt-get update && sudo apt-get install --yes xfsprogs
+          sudo truncate --size 40G /docker.xfs
+          sudo mkfs.xfs -q /docker.xfs
+          sudo mkdir --parents /docker-data
+          sudo mount --options loop,pquota /docker.xfs /docker-data
+          config="$(cat /etc/docker/daemon.json 2>/dev/null || echo '{}')"
+          echo "$config" | jq '. + {"data-root": "/docker-data"}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker version && docker compose version
       - name: Configura
         run: |
-          printf 'LUME_DOMAIN=localhost\nLUME_TLS=internal\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" > .env
-      - run: docker compose up --build --detach --wait --wait-timeout 180
-      - name: Cria o administrador e entra no painel por HTTPS
+          printf 'LUME_DOMAIN=localhost\nLUME_TLS=internal\nLUME_DISK_GB=1\nPOSTGRES_PASSWORD=%s\n' \
+            "$(openssl rand -hex 32)" > .env
+      - run: docker compose --profile build build
+      - run: docker compose up --detach --wait --wait-timeout 180
+      - name: Cria o administrador e abre o painel por HTTPS
         run: |
           password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "LUME_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
           echo "$password" | docker compose exec -T api node apps/api/cli.ts create-admin --email ci@exemplo.com --name CI
-          curl() { command curl --insecure --silent --show-error --fail --retry 5 --retry-all-errors "$@"; }
+          docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/root.crt"
+          curl() { command curl --cacert "$RUNNER_TEMP/root.crt" --silent --show-error --fail --retry 5 --retry-all-errors "$@"; }
           curl https://localhost/healthz
           curl https://localhost/admin/ | grep --quiet '<script type="module"'
-          curl --json "{\"email\":\"ci@exemplo.com\",\"password\":\"$password\"}" --cookie-jar cookies \
-            https://localhost/api/auth/admin-login > /dev/null
-          curl --cookie cookies https://localhost/api/admin/users | grep --quiet 'ci@exemplo.com'
+      - name: Isolamento e login com os programas originais
+        run: NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/root.crt" npm run test:docker
+        working-directory: .
+        env:
+          LUME_URL: https://localhost
+          LUME_ADMIN_EMAIL: ci@exemplo.com
+      - name: Reinicia sem perder nada
+        run: |
+          docker compose restart
+          docker compose up --detach --wait --wait-timeout 180
       - name: Registros
         if: failure()
-        run: docker compose logs --no-color
+        run: |
+          docker compose logs --no-color
+          docker ps --all
 
   desktop:
     name: Aplicativo (${{ matrix.name }})
@@ -78,7 +111,12 @@ jobs:
         include:
           - { name: Linux, os: ubuntu-22.04 }
           - { name: Windows, os: windows-latest }
-          - { name: macOS, os: macos-latest, args: --target universal-apple-darwin, targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+          - {
+              name: macOS,
+              os: macos-latest,
+              args: --target universal-apple-darwin,
+              targets: "aarch64-apple-darwin,x86_64-apple-darwin",
+            }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

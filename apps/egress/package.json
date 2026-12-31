@@ -1,0 +1,5 @@
+{
+  "name": "@lume/egress",
+  "type": "module",
+  "private": true
+}
