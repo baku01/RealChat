@@ -25,8 +25,12 @@ export function loginLimiter(redis: Redis, prefix: string) {
       );
       if (counts.some(Boolean)) throw new AppError("rate_limited");
     },
+    /** Um acerto não conta: a empresa inteira pode sair para a internet pelo mesmo IP. */
     async succeeded(ip: string, email: string): Promise<void> {
-      await redis.del(`${prefix}login:pair:${ip}:${email}`);
+      const [byIp, byEmail, pair] = buckets(ip, email).map(([key]) => key);
+      const undo = redis.multi().del(pair!);
+      for (const key of [byIp!, byEmail!]) undo.decr(key).expire(key, WINDOW_SECONDS, "NX");
+      await undo.exec();
     },
   };
 }

@@ -44,7 +44,9 @@ jobs:
         env:
           LUME_REAL_CLIS: "1"
       - run: npx playwright install --with-deps chromium webkit
+        if: success() || failure()
       - run: npm run test:ui
+        if: success() || failure()
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: telas, path: screenshots, if-no-files-found: ignore }

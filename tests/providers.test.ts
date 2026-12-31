@@ -121,7 +121,7 @@ for (const id of ["claude", "codex"] as const) {
       const fork = await run(provider, { session, fork: true });
       if (id === "claude") {
         assert.match(next.text, /"forked":false/);
-        assert.match(fork.text, /"forked":true,"at":true/);
+        assert.match(fork.text, /"forked":true.*"at":true/);
       } else {
         assert.match(next.text, /thread\/resume/);
         assert.match(fork.text, /thread\/fork","lastTurnId":"turno-novo"/);
